@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "module": "esnext",
+    "moduleResolution": "node",
+    "target": "esnext",
+    "checkJs": false,
+    "skipLibCheck": true
+  },
+  "exclude": ["node_modules"],
+  "files": ["index.ts"]
+}

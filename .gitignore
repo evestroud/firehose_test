@@ -11,3 +11,11 @@
 
 #!.yarn/cache
 .pnp.*
+node_modules
+
+# TypeScript files
+*.js
+*.js.map
+
+# Login info
+.env
