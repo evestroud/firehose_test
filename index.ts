@@ -1,31 +1,66 @@
 import { Firehose, Create } from "@atproto/sync";
 import { IdResolver, DidResolver } from "@atproto/identity";
-import { AtpAgent } from "@atproto/api";
+import { AtpAgent, AtpSessionData, AtpSessionEvent } from "@atproto/api";
 import { XrpcClient } from "@atproto/xrpc";
 import terminalImage from "terminal-image";
 import { env } from "process";
 import { exit } from "process";
 import { PostView } from "@atproto/api/dist/client/types/app/bsky/feed/defs";
+import { existsSync, writeFile } from "fs";
+import { readFile } from "fs/promises";
+
+// TODO improve abstraction for post display functions
+// separate display logic from post-gathering logic, i.e. from the original
+// post gathered from the firehose, get embeds, author data, parent thread
+// info all first & structure into nested object blob, then pass to display
+// function for formatting & stdout
+// TODO get & display embedded post in displayPost
+// ... TODO identify & condense multi-posts??? (posting from the thread creator)
+// TODO get & display images
 
 const loginHandle = env["LOGIN_HANDLE"];
 const loginPassword = env["LOGIN_PASSWORD"];
+const sessionFile = loginHandle + ".session";
 
 const agent = new AtpAgent({
   service: "https://bsky.social",
-});
-await agent
-  .login({
-    identifier: loginHandle,
-    password: loginPassword,
-  })
-  .then((res) => {
-    if (res.success) {
-      console.log("Logged in!");
+  persistSession: (evt: AtpSessionEvent, sess?: AtpSessionData) => {
+    if (evt == "create") {
+      let fileName = sess.handle + ".session";
+      writeFile(fileName, JSON.stringify(sess), {}, () =>
+        console.log(`Session saved for ${sess.handle}.`),
+      );
+    } else if (evt == "update") {
+      console.log(`Session resumed for ${sess.handle}!`);
     } else {
-      console.error("Login failed!");
-      exit(1);
+      console.log("Unexpected session resume state:");
+      console.log(`evt: ${evt}`);
+      console.log("sess?:");
+      console.log(sess);
     }
-  });
+  },
+});
+
+if (existsSync(sessionFile)) {
+  console.log(`Resuming session from ${sessionFile}...`);
+  await agent.resumeSession(
+    JSON.parse(await readFile(sessionFile, { encoding: "utf-8" })),
+  );
+} else {
+  await agent
+    .login({
+      identifier: loginHandle,
+      password: loginPassword,
+    })
+    .then((res) => {
+      if (res.success) {
+        console.log("Logged in!");
+      } else {
+        console.error("Login failed!");
+        exit(1);
+      }
+    });
+}
 
 const getFollows = async (agent: AtpAgent) => {
   let {
