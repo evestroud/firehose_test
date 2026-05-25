@@ -42,7 +42,7 @@ const agent = new AtpAgent({
 });
 
 if (existsSync(sessionFile)) {
-  console.log(`Resuming session from ${sessionFile}...`);
+  console.log(`Resuming session for ${loginHandle}...`);
   await agent.resumeSession(
     JSON.parse(await readFile(sessionFile, { encoding: "utf-8" })),
   );
@@ -87,7 +87,7 @@ const firehose = new Firehose({
       (evt.record?.langs as Array<String>)?.includes("en") &&
       following.includes(evt.did)
     ) {
-      await displayPost(evt);
+      await gatherPostInfo(evt);
     }
   },
   onError: (err) => {
@@ -102,43 +102,61 @@ process.on("beforeExit", async () => {
   await agent.logout();
 });
 
-async function displayPost(evt: Create) {
+async function gatherPostInfo(evt: Create) {
+  let uris = [evt.uri.toString()];
   if (evt.record.reply) {
-    let parent = (
-      await agent.app.bsky.feed.getPosts({
-        // @ts-ignore
-        uris: [evt.record.reply.parent.uri],
-      })
-    ).data.posts[0];
+    // @ts-ignore
+    uris.push(evt.record.reply.parent.uri);
     // @ts-ignore
     if (evt.record.reply.parent.uri !== evt.record.reply.root.uri) {
-      let root = (
-        await agent.app.bsky.feed.getPosts({
-          // @ts-ignore
-          uris: [evt.record.reply.root.uri],
-        })
-      ).data.posts[0];
-      displayPostBskyApi(root);
-      console.log("...");
+      // @ts-ignore
+      uris.push(evt.record.reply.root.uri);
     }
-    displayPostBskyApi(parent);
-    console.log("-");
   }
-  let poster = (await agent.getProfile({ actor: evt.did })).data;
-  console.log(
-    "-- " +
-      poster.displayName +
-      " - " +
-      poster.handle +
-      " - " +
-      new Date(evt.record.createdAt as string).toLocaleString(),
-  );
-  console.log(evt.record.text);
+  console.log(uris);
+  let [post, parent, root] = (await agent.app.bsky.feed.getPosts({ uris })).data
+    .posts;
+  console.log(post);
+  console.log(parent);
+  console.log(root);
+  console.log("------------------\n\n\n");
+  // console.log(evt);
+  // if (evt.record.reply) {
+  //   let parent = (
+  //     await agent.app.bsky.feed.getPosts({
+  //       // @ts-ignore
+  //       uris: [evt.record.reply.parent.uri],
+  //     })
+  //   ).data.posts[0];
+  //   // @ts-ignore
+  //   if (evt.record.reply.parent.uri !== evt.record.reply.root.uri) {
+  //     let root = (
+  //       await agent.app.bsky.feed.getPosts({
+  //         // @ts-ignore
+  //         uris: [evt.record.reply.root.uri],
+  //       })
+  //     ).data.posts[0];
+  //     // displayPostBskyApi(root);
+  //     // console.log("...");
+  //   }
+  //   // displayPostBskyApi(parent);
+  //   // console.log("-");
+  // }
+  // let poster = (await agent.getProfile({ actor: evt.did })).data;
+  // console.log(
+  //   "-- " +
+  //     poster.displayName +
+  //     " - " +
+  //     poster.handle +
+  //     " - " +
+  //     new Date(evt.record.createdAt as string).toLocaleString(),
+  // );
+  // console.log(evt.record.text);
   // TODO embeds, quotes, replies
-  if (evt.record.embed) {
-    console.log(evt.record.embed);
-  }
-  console.log();
+  // if (evt.record.embed) {
+  //   console.log(evt.record.embed);
+  // }
+  // console.log();
 }
 
 async function displayPostBskyApi(post: PostView) {
